@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AdCombiner — Open-Source Batch Ad Creative Studio</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --panel: #131722;
+      --panel-2: #191f2e;
+      --border: #262e42;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-2: #22d3ee;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #161d33 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 13, 18, 0.85);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #081018;
+    }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .header-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .status-pill {
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+    .dot.bad { background: var(--danger); }
+
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px 28px 56px;
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 24px;
+    }
+    @media (max-width: 1120px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .error-banner {
+      display: none;
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      font-size: 13px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .error-banner.show { display: flex; }
+
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 840px) {
+      .slots-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.16);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.3);
+    }
+    .dropzone {
+      border: 1.5px dashed #35415e;
+      border-radius: 10px;
+      padding: 18px 12px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+      background: rgba(25, 31, 46, 0.45);
+      cursor: pointer;
+      transition: 0.15s border-color, 0.15s background;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent-2);
+      background: rgba(34, 211, 238, 0.08);
+      color: var(--text);
+    }
+    .clip-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+    }
+    .clip-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 12.5px;
+    }
+    .clip-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .clip-name {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .clip-meta { font-size: 11px; color: var(--muted); }
+    .clip-actions { display: flex; gap: 4px; }
+
+    button, .btn {
+      font: inherit;
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    button:hover, .btn:hover { border-color: #4b5a7e; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #4f46e5);
+      border: none;
+      color: white;
+      padding: 10px 22px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-danger { color: #fca5a5; }
+    .btn-tiny { padding: 4px 7px; font-size: 11px; }
+
+    .matrix-bar {
+      margin-top: 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .matrix-fields {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 960px) {
+      .matrix-fields { grid-template-columns: 1fr 1fr; }
+    }
+    .matrix-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 0;
+    }
+    select, input[type="text"] {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 13px;
+      width: 100%;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .summary-strip {
+      margin-top: 14px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(99, 102, 241, 0.1);
+      border: 1px solid rgba(99, 102, 241, 0.25);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .progress-wrap {
+      margin-top: 14px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .progress-wrap.show { display: flex; }
+    .progress-track {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.25s ease;
+    }
+
+    .preview-card { position: sticky; top: 84px; }
+    .overlay-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .overlay-tabs button.active {
+      background: rgba(34, 211, 238, 0.16);
+      border-color: var(--accent-2);
+      color: var(--accent-2);
+    }
+    .phone-frame {
+      position: relative;
+      width: 100%;
+      max-width: 265px;
+      aspect-ratio: 9 / 16;
+      margin: 0 auto;
+      background: #040507;
+      border-radius: 22px;
+      border: 2px solid #2b354e;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+    .phone-frame video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: black;
+    }
+    .empty-preview {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12.5px;
+      padding: 20px;
+    }
+    .safe-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+    }
+    .safe-overlay.active { display: block; }
+    .danger-top {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 13%;
+      background: rgba(239, 68, 68, 0.22);
+      border-bottom: 1.5px dashed rgba(239, 68, 68, 0.85);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 4px;
+      font-size: 10px;
+      color: #fecaca;
+      font-weight: 700;
+    }
+    .danger-right {
+      position: absolute;
+      top: 42%; right: 0;
+      width: 16%;
+      bottom: 16%;
+      background: rgba(239, 68, 68, 0.22);
+      border-left: 1.5px dashed rgba(239, 68, 68, 0.85);
+      display: grid;
+      place-items: center;
+      font-size: 9px;
+      color: #fecaca;
+      writing-mode: vertical-rl;
+      font-weight: 700;
+    }
+    .danger-bottom {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 24%;
+      background: rgba(239, 68, 68, 0.22);
+      border-top: 1.5px dashed rgba(239, 68, 68, 0.85);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 5px;
+      font-size: 10px;
+      color: #fecaca;
+      font-weight: 700;
+    }
+
+    .outputs-section { margin-top: 20px; display: none; }
+    .outputs-section.show { display: block; }
+    .outputs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .output-tile {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .output-tile video {
+      width: 100%;
+      aspect-ratio: 9 / 16;
+      max-height: 200px;
+      border-radius: 8px;
+      background: #000;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">AC</div>
+      <div>
+        <h1>AdCombiner</h1>
+        <p>Local Open-Source Hook &times; Body &times; CTA Batch Ad Studio</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="demoBtn">Load Demo Clips</button>
+      <button id="clearAllBtn" class="btn-danger">Clear Clips</button>
+      <div class="status-pill"><span id="healthDot" class="dot"></span><span id="healthText">Checking FFmpeg...</span></div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="error-banner" id="errorBanner">
+        <span id="errorText"></span>
+        <button class="btn-tiny" onclick="hideError()">Dismiss</button>
+      </div>
+
+      <div class="slots-grid">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">1. Hooks <span class="badge" id="count-hooks">0</span></div>
+            <button class="btn-tiny" onclick="toggleSlotSelection('hooks')">Toggle All</button>
+          </div>
+          <div class="dropzone" data-slot="hooks">
+            <span class="dz-label">Drop Hook clips here or <u>browse</u></span>
+            <input type="file" accept="video/*" multiple hidden />
+          </div>
+          <div class="clip-list" id="list-hooks"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">2. Bodies <span class="badge" id="count-bodies">0</span></div>
+            <button class="btn-tiny" onclick="toggleSlotSelection('bodies')">Toggle All</button>
+          </div>
+          <div class="dropzone" data-slot="bodies">
+            <span class="dz-label">Drop Body clips here or <u>browse</u></span>
+            <input type="file" accept="video/*" multiple hidden />
+          </div>
+          <div class="clip-list" id="list-bodies"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">3. CTAs <span class="badge" id="count-ctas">0</span></div>
+            <button class="btn-tiny" onclick="toggleSlotSelection('ctas')">Toggle All</button>
+          </div>
+          <div class="dropzone" data-slot="ctas">
+            <span class="dz-label">Drop CTA clips (optional) or <u>browse</u></span>
+            <input type="file" accept="video/*" multiple hidden />
+          </div>
+          <div class="clip-list" id="list-ctas"></div>
+        </div>
+      </div>
+
+      <div class="matrix-bar">
+        <div class="matrix-fields">
+          <label class="field">
+            Aspect Ratio
+            <select id="aspectSelect">
+              <option value="9:16">9:16 Vertical (1080&times;1920 Reels/Shorts)</option>
+              <option value="4:5">4:5 Feed Ad (1080&times;1350 Meta Feed)</option>
+              <option value="1:1">1:1 Square (1080&times;1080)</option>
+              <option value="16:9">16:9 Landscape (1920&times;1080 YouTube)</option>
+            </select>
+          </label>
+          <label class="field">
+            Aspect Fit Mode
+            <select id="fitSelect">
+              <option value="blur">Blurred Background (No Black Bars)</option>
+              <option value="cover">Center Crop / Fill</option>
+              <option value="contain">Fit Inside (Black Pad)</option>
+            </select>
+          </label>
+          <label class="field">
+            Frame Rate
+            <select id="fpsSelect">
+              <option value="30">30 FPS (Standard)</option>
+              <option value="60">60 FPS (Smooth)</option>
+            </select>
+          </label>
+          <label class="field">
+            Naming Prefix
+            <input type="text" id="prefixInput" value="Ad" placeholder="e.g. BrandX_Oct" />
+          </label>
+        </div>
+        <div class="matrix-actions">
+          <label class="checkbox-row">
+            <input type="checkbox" id="loudnormCheck" checked />
+            Normalize Audio (-14 LUFS)
+          </label>
+          <div style="display:flex; gap:8px;">
+            <button id="renderBtn" class="btn-primary" disabled>Render Variants</button>
+            <button id="cancelBtn" class="btn-danger" style="display:none;">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-strip">
+        <div>
+          <strong>Permutation Matrix:</strong>
+          <span id="matrixMath">0 Hooks &times; 0 Bodies = 0 Variants</span>
+        </div>
+        <div class="mono" style="font-size:12px; color:var(--accent-2);" id="sampleName">Sample: Ad_Hook_Body.mp4</div>
+      </div>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div style="display:flex; justify-content:space-between; font-size:13px;">
+          <span id="progressLabel">Ready</span>
+          <span id="progressPct" class="mono">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="outputs-section" id="outputsSection">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="margin:0; font-size:17px;">Rendered Ad Variants</h2>
+          <a id="zipBtn" class="btn" href="#" style="display:none;">Download All (.zip)</a>
+        </div>
+        <div class="outputs-grid" id="outputsGrid"></div>
+      </div>
+    </section>
+
+    <aside class="card preview-card">
+      <div class="card-head">
+        <div class="card-title">Safe Zone Preview</div>
+      </div>
+      <div class="overlay-tabs">
+        <button class="active" data-overlay="none">Clean</button>
+        <button data-overlay="reels">IG Reels</button>
+        <button data-overlay="shorts">YT Shorts</button>
+        <button data-overlay="story">Meta Story</button>
+      </div>
+      <div class="phone-frame">
+        <video id="previewVideo" controls playsinline style="display:none;"></video>
+        <div id="emptyPreview" class="empty-preview">
+          Click <strong>Preview</strong> on any uploaded clip or rendered variant to inspect text &amp; caption safe zones.
+        </div>
+        <div id="safeOverlay" class="safe-overlay">
+          <div class="danger-top" id="topZoneLabel">TOP UI ZONE</div>
+          <div class="danger-right" id="rightZoneLabel">ACTIONS</div>
+          <div class="danger-bottom" id="bottomZoneLabel">CAPTION &amp; CTA ZONE</div>
+        </div>
+      </div>
+      <div style="font-size:11.5px; color:var(--muted); line-height:1.45;">
+        Keep hooks, captions, and product visuals outside the red dashed zones so Instagram/YouTube UI icons don&apos;t cover your text.
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const state = {
+      clips: { hooks: [], bodies: [], ctas: [] },
+      selected: { hooks: new Set(), bodies: new Set(), ctas: new Set() },
+      pollTimer: null,
+      activeJobId: null,
+    };
+
+    const overlayPresets = {
+      none: null,
+      reels: { top: "REELS HEADER / CAMERA", right: "LIKE · COMMENT · SHARE", bottom: "REELS CAPTION & AUDIO BAR" },
+      shorts: { top: "SHORTS TOP BAR", right: "THUMBS · COMMENTS · REMIX", bottom: "CHANNEL & TITLE OVERLAY" },
+      story: { top: "PROFILE & PROGRESS BAR", right: "", bottom: "SWIPE UP / CTA BUTTON ZONE" },
+    };
+
+    function showError(msg) {
+      document.getElementById("errorText").textContent = msg;
+      document.getElementById("errorBanner").classList.add("show");
+    }
+    function hideError() {
+      document.getElementById("errorBanner").classList.remove("show");
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return "0 B";
+      const units = ["B", "KB", "MB", "GB"];
+      const i = Math.floor(Math.log(bytes) / Math.log(1024));
+      return (bytes / Math.pow(1024, i)).toFixed(1) + " " + units[i];
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch("/api/health");
+        const data = await res.json();
+        const dot = document.getElementById("healthDot");
+        const txt = document.getElementById("healthText");
+        if (data.ffmpeg && data.ffprobe) {
+          dot.classList.remove("bad");
+          txt.textContent = "FFmpeg Ready (Local)";
+        } else {
+          dot.classList.add("bad");
+          txt.textContent = "FFmpeg Not Found";
+          showError("FFmpeg or FFprobe was not found in PATH. Install FFmpeg to render videos.");
+        }
+      } catch {
+        showError("Unable to reach local AdCombiner server.");
+      }
+    }
+
+    async function loadClips() {
+      const res = await fetch("/api/clips");
+      const data = await res.json();
+      for (const slot of ["hooks", "bodies", "ctas"]) {
+        const oldNames = new Set(state.clips[slot].map(c => c.name));
+        state.clips[slot] = data[slot] || [];
+        for (const clip of state.clips[slot]) {
+          if (!oldNames.has(clip.name)) {
+            state.selected[slot].add(clip.name);
+          }
+        }
+        const currentNames = new Set(state.clips[slot].map(c => c.name));
+        for (const name of [...state.selected[slot]]) {
+          if (!currentNames.has(name)) state.selected[slot].delete(name);
+        }
+        renderSlot(slot);
+      }
+      updateMatrix();
+    }
+
+    function toggleSlotSelection(slot) {
+      const all = state.clips[slot].map(c => c.name);
+      if (state.selected[slot].size === all.length) {
+        state.selected[slot].clear();
+      } else {
+        all.forEach(n => state.selected[slot].add(n));
+      }
+      renderSlot(slot);
+      updateMatrix();
+    }
+
+    function renderSlot(slot) {
+      const listEl = document.getElementById(`list-${slot}`);
+      const countEl = document.getElementById(`count-${slot}`);
+      const items = state.clips[slot];
+      countEl.textContent = String(items.length);
+      listEl.innerHTML = "";
+
+      for (const clip of items) {
+        const row = document.createElement("div");
+        row.className = "clip-item";
+
+        const left = document.createElement("div");
+        left.className = "clip-left";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = state.selected[slot].has(clip.name);
+        cb.addEventListener("change", () => {
+          if (cb.checked) state.selected[slot].add(clip.name);
+          else state.selected[slot].delete(clip.name);
+          updateMatrix();
+        });
+
+        const info = document.createElement("div");
+        info.style.minWidth = "0";
+        const title = document.createElement("div");
+        title.className = "clip-name";
+        title.textContent = clip.name;
+        const meta = document.createElement("div");
+        meta.className = "clip-meta";
+        const dims = clip.width ? `${clip.width}x${clip.height}` : "video";
+        const audioTag = clip.has_audio ? "Audio" : "Silent";
+        meta.textContent = `${clip.duration}s · ${dims} · ${audioTag} · ${formatBytes(clip.size_bytes)}`;
+
+        info.appendChild(title);
+        info.appendChild(meta);
+        left.appendChild(cb);
+        left.appendChild(info);
+
+        const actions = document.createElement("div");
+        actions.className = "clip-actions";
+
+        const prevBtn = document.createElement("button");
+        prevBtn.className = "btn-tiny";
+        prevBtn.textContent = "Preview";
+        prevBtn.addEventListener("click", () => setPreview(clip.url));
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "btn-tiny btn-danger";
+        delBtn.textContent = "×";
+        delBtn.title = "Delete clip";
+        delBtn.addEventListener("click", async () => {
+          await fetch(`/api/clips/${slot}/${encodeURIComponent(clip.name)}`, { method: "DELETE" });
+          await loadClips();
+        });
+
+        actions.appendChild(prevBtn);
+        actions.appendChild(delBtn);
+        row.appendChild(left);
+        row.appendChild(actions);
+        listEl.appendChild(row);
+      }
+    }
+
+    function updateMatrix() {
+      const h = [...state.selected.hooks];
+      const b = [...state.selected.bodies];
+      const c = [...state.selected.ctas];
+      const ctaFactor = c.length > 0 ? c.length : 1;
+      const total = h.length * b.length * ctaFactor;
+
+      const mathText = c.length > 0
+        ? `${h.length} Hooks × ${b.length} Bodies × ${c.length} CTAs = ${total} Variants`
+        : `${h.length} Hooks × ${b.length} Bodies = ${total} Variants`;
+      document.getElementById("matrixMath").textContent = mathText;
+
+      const prefix = (document.getElementById("prefixInput").value || "Ad").trim().replace(/[^A-Za-z0-9_-]+/g, "_") || "Ad";
+      const hStem = h[0] ? h[0].replace(/\.[^.]+$/, "") : "Hook";
+      const bStem = b[0] ? b[0].replace(/\.[^.]+$/, "") : "Body";
+      const cStem = c[0] ? "_" + c[0].replace(/\.[^.]+$/, "") : "";
+      document.getElementById("sampleName").textContent = `Sample: ${prefix}_${hStem}_${bStem}${cStem}.mp4`;
+
+      document.getElementById("renderBtn").disabled = total === 0 || Boolean(state.activeJobId);
+    }
+
+    function setPreview(url) {
+      const video = document.getElementById("previewVideo");
+      const empty = document.getElementById("emptyPreview");
+      video.src = url;
+      video.style.display = "block";
+      empty.style.display = "none";
+      video.play().catch(() => {});
+    }
+
+    async function uploadFiles(slot, fileList) {
+      hideError();
+      const zone = document.querySelector(`.dropzone[data-slot="${slot}"]`);
+      const label = zone.querySelector(".dz-label");
+      const defaultHTML = label.innerHTML;
+      for (let i = 0; i < fileList.length; i++) {
+        const file = fileList[i];
+        label.textContent = `Uploading ${file.name} (${i + 1}/${fileList.length})...`;
+        const res = await fetch(`/api/upload?slot=${slot}`, {
+          method: "POST",
+          headers: { "X-Filename": encodeURIComponent(file.name) },
+          body: file,
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showError(err.error || `Failed to upload ${file.name}`);
+        }
+      }
+      label.innerHTML = defaultHTML;
+      await loadClips();
+    }
+
+    document.querySelectorAll(".dropzone").forEach(zone => {
+      const slot = zone.dataset.slot;
+      const input = zone.querySelector("input[type=file]");
+      zone.addEventListener("click", () => input.click());
+      input.addEventListener("change", () => {
+        if (input.files.length) uploadFiles(slot, input.files);
+        input.value = "";
+      });
+      zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("dragover"); });
+      zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+      zone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        zone.classList.remove("dragover");
+        if (e.dataTransfer.files.length) uploadFiles(slot, e.dataTransfer.files);
+      });
+    });
+
+    document.getElementById("prefixInput").addEventListener("input", updateMatrix);
+
+    document.querySelectorAll(".overlay-tabs button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".overlay-tabs button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const key = btn.dataset.overlay;
+        const overlay = document.getElementById("safeOverlay");
+        const preset = overlayPresets[key];
+        if (!preset) {
+          overlay.classList.remove("active");
+          return;
+        }
+        overlay.classList.add("active");
+        document.getElementById("topZoneLabel").textContent = preset.top;
+        document.getElementById("bottomZoneLabel").textContent = preset.bottom;
+        const rightEl = document.getElementById("rightZoneLabel");
+        rightEl.style.display = preset.right ? "grid" : "none";
+        rightEl.textContent = preset.right;
+      });
+    });
+
+    document.getElementById("demoBtn").addEventListener("click", async () => {
+      hideError();
+      const btn = document.getElementById("demoBtn");
+      btn.disabled = true;
+      btn.textContent = "Creating...";
+      try {
+        const res = await fetch("/api/demo-clips", { method: "POST" });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showError(err.error || "Failed creating demo clips.");
+        }
+        await loadClips();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Load Demo Clips";
+      }
+    });
+
+    document.getElementById("clearAllBtn").addEventListener("click", async () => {
+      hideError();
+      await fetch("/api/clips", { method: "DELETE" });
+      await loadClips();
+    });
+
+    document.getElementById("cancelBtn").addEventListener("click", async () => {
+      if (!state.activeJobId) return;
+      await fetch(`/api/jobs/${state.activeJobId}/cancel`, { method: "POST" });
+    });
+
+    document.getElementById("renderBtn").addEventListener("click", async () => {
+      hideError();
+      const btn = document.getElementById("renderBtn");
+      const cancelBtn = document.getElementById("cancelBtn");
+      btn.disabled = true;
+      cancelBtn.style.display = "inline-flex";
+
+      const progressWrap = document.getElementById("progressWrap");
+      progressWrap.classList.add("show");
+      document.getElementById("progressFill").style.width = "5%";
+      document.getElementById("progressPct").textContent = "5%";
+      document.getElementById("progressLabel").textContent = "Starting render job...";
+      document.getElementById("outputsSection").classList.remove("show");
+
+      const payload = {
+        hooks: [...state.selected.hooks],
+        bodies: [...state.selected.bodies],
+        ctas: [...state.selected.ctas],
+        aspect: document.getElementById("aspectSelect").value,
+        fit_mode: document.getElementById("fitSelect").value,
+        fps: Number(document.getElementById("fpsSelect").value),
+        prefix: document.getElementById("prefixInput").value,
+        normalize_audio: document.getElementById("loudnormCheck").checked,
+      };
+
+      const res = await fetch("/api/render", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const { job_id } = await res.json();
+      state.activeJobId = job_id;
+
+      if (state.pollTimer) clearInterval(state.pollTimer);
+      state.pollTimer = setInterval(async () => {
+        const jr = await fetch(`/api/jobs/${job_id}`);
+        const job = await jr.json();
+        document.getElementById("progressLabel").textContent = job.current_label || job.status;
+        document.getElementById("progressPct").textContent = `${job.progress}%`;
+        document.getElementById("progressFill").style.width = `${job.progress}%`;
+
+        if (job.outputs && job.outputs.length) {
+          renderOutputs(job);
+        }
+        if (job.status === "done" || job.status === "error" || job.status === "cancelled") {
+          clearInterval(state.pollTimer);
+          state.activeJobId = null;
+          cancelBtn.style.display = "none";
+          updateMatrix();
+          if (job.status === "error") {
+            showError(job.error || "Render failed.");
+          }
+        }
+      }, 600);
+    });
+
+    function renderOutputs(job) {
+      const sec = document.getElementById("outputsSection");
+      const grid = document.getElementById("outputsGrid");
+      const zipBtn = document.getElementById("zipBtn");
+      sec.classList.add("show");
+
+      if (job.zip_url) {
+        zipBtn.style.display = "inline-flex";
+        zipBtn.href = `${job.zip_url}?download=1`;
+      } else {
+        zipBtn.style.display = "none";
+      }
+
+      grid.innerHTML = "";
+      for (const item of job.outputs) {
+        const tile = document.createElement("div");
+        tile.className = "output-tile";
+
+        const vid = document.createElement("video");
+        vid.src = item.url;
+        vid.controls = true;
+        vid.playsInline = true;
+
+        const name = document.createElement("div");
+        name.className = "clip-name mono";
+        name.style.fontSize = "12px";
+        name.textContent = item.filename;
+
+        const meta = document.createElement("div");
+        meta.className = "clip-meta";
+        meta.textContent = `${item.duration}s · ${formatBytes(item.size_bytes)}`;
+
+        const row = document.createElement("div");
+        row.style.display = "flex";
+        row.style.gap = "6px";
+
+        const prev = document.createElement("button");
+        prev.textContent = "Safe-Zone Check";
+        prev.style.flex = "1";
+        prev.onclick = () => setPreview(item.url);
+
+        const dl = document.createElement("a");
+        dl.className = "btn";
+        dl.href = `${item.url}?download=1`;
+        dl.textContent = "Download";
+
+        row.appendChild(prev);
+        row.appendChild(dl);
+        tile.appendChild(vid);
+        tile.appendChild(name);
+        tile.appendChild(meta);
+        tile.appendChild(row);
+        grid.appendChild(tile);
+      }
+    }
+
+    checkHealth();
+    loadClips();
+  </script>
+</body>
+</html>
